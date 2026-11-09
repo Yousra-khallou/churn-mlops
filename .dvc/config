@@ -2,3 +2,5 @@
     remote = storage
 ['remote "storage"']
     url = C:\Users\hp\dvc-storage
+['remote "gdrive"']
+    url = gdrive://1Pal4sm8-qzHROp4l9ZqxxTUZDXz3qoLm
