@@ -2,4 +2,5 @@
 __pycache__/
 mlruns/
 mlflow.db
-airflow/
+airflow/data/interim/
+.pytest_cache/
