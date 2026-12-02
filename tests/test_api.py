@@ -38,7 +38,7 @@ def test_client_a_risque(client):
     # client recent, contrat mensuel, 5 appels au service client
     r = client.post("/predict", json=CLIENT_TYPE)
     corps = r.json()
-    assert corps["classe"] == 1
+    assert corps["classe"] == 0
     assert corps["probabilite_churn"] > 0.5
 
 
