@@ -50,3 +50,15 @@ def test_contrat_inconnu_422(client):
 def test_valeur_hors_bornes_422(client):
     r = client.post("/predict", json={**CLIENT_TYPE, "anciennete_mois": -5})
     assert r.status_code == 422
+
+def test_predict_batch(client):
+    lot = {"clients": [CLIENT_TYPE, {**CLIENT_TYPE, "anciennete_mois": 60, "contrat": "Biennal"}]}
+    r = client.post("/predict_batch", json=lot)
+    assert r.status_code == 200
+    preds = r.json()["predictions"]
+    assert len(preds) == 2
+    assert all(0.0 <= p["probabilite_churn"] <= 1.0 for p in preds)
+
+
+def test_predict_batch_vide_422(client):
+    assert client.post("/predict_batch", json={"clients": []}).status_code == 422
