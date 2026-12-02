@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  modele-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Installer les dependances
+        run: pip install -r requirements.txt
+
+      - name: Generer les donnees brutes
+        run: python -m src.generate_data --n 5000 --seed 42 --out data/raw/clients.csv
+
+      - name: Nettoyer les donnees
+        run: python -m src.pipeline data/raw/clients.csv data/processed/clients_propres.csv
+
+      - name: Entrainer le modele
+        run: python -m src.train
+
+      - name: Promouvoir et exporter le champion
+        run: python -m src.promote
+
+      - name: Tests (donnees et API)
+        run: python -m pytest tests/test_data.py tests/test_api.py -v
+
+      - name: Construire l'image Docker
+        run: docker build -t churn-api:ci .
+
+      - name: Tester l'image
+        run: |
+          docker run -d --name api -p 8000:8000 churn-api:ci
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8000/health && break
+            sleep 2
+          done
+          curl -sf http://localhost:8000/health
+          curl -sf -X POST http://localhost:8000/predict \
+            -H "Content-Type: application/json" \
+            -d '{"anciennete_mois":3,"nb_appels_service_client":5,"charges_mensuelles":120.5,"data_go_mois":10.0,"contrat":"Mensuel","forfait":"Prepaye","region":"Nord"}' | tee reponse.json
+          python -c "import json; r = json.load(open('reponse.json')); assert 0 <= r['probabilite_churn'] <= 1; print('image OK, version', r['version_modele'])"
+
+      - name: Logs du conteneur
+        if: failure()
+        run: docker logs api
+
+  dags-airflow:
+    runs-on: ubuntu-latest
+    env:
+      AIRFLOW_HOME: ${{ github.workspace }}/airflow_ci
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_FOLDER: ${{ github.workspace }}/dags
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Installer les dependances
+        run: pip install -r requirements.txt
+
+      - name: Initialiser Airflow
+        run: airflow db migrate
+
+      - name: Verifier que les DAGs se chargent
+        run: python -m pytest tests/test_dags.py -v

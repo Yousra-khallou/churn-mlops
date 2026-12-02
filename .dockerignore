@@ -1,0 +1,6 @@
+*
+!requirements-api.txt
+!src/__init__.py
+!src/app.py
+!model/model.joblib
+!model/model_info.json

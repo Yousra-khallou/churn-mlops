@@ -5,3 +5,4 @@ mlflow.db
 airflow/
 data/interim/
 .pytest_cache/
+model/
